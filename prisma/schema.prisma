@@ -477,3 +477,147 @@ model ApiUsage {
   @@unique([apiKeyId, yearMonth])
   @@index([apiKeyId])
 }
+
+// ============ CONVERSION PIPELINE & MARKETING HUB ============
+// Scoped strictly to /hub, /go/[slug], /offers/[slug], and /api/v1/pipeline/*.
+// The public Authenticity Shield (/check, /audit, /api/v1/check) never reads or
+// writes these tables — PLEDGE.md stays mechanically isolated.
+
+model PipelineApp {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  tagline         String
+  category        String   @default("saas")
+  status          String   @default("active") // active | pilot | paused | archived
+  repoPath        String?
+  primaryUrl      String
+  ownedSurface    String
+  targetAudience  String
+  primaryOffer    String
+  offerPriceLabel String
+  currency        String   @default("GBP")
+  leadMagnetTitle String?
+  leadMagnetUrl   String?
+  beehiivTag      String?
+  killRulesJson   Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status])
+}
+
+model PipelineOffer {
+  id                    String   @id @default(cuid())
+  slug                  String   @unique
+  appSlug               String
+  title                 String
+  headline              String
+  subheadline           String   @db.Text
+  priceLabel            String
+  priceCents            Int      @default(0)
+  currency              String   @default("GBP")
+  ctaLabel              String
+  ctaUrl                String
+  leadMagnetTitle       String?
+  leadMagnetDeliverable String?  @db.Text
+  valuePropsJson        Json?
+  honestLimitsJson      Json?
+  status                String   @default("active") // active | draft | paused | archived
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([appSlug])
+  @@index([status])
+}
+
+model PipelineLink {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  appSlug        String
+  offerSlug      String?
+  label          String
+  destinationUrl String   @db.Text
+  channel        String   @default("direct")
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmContent     String?
+  isActive       Boolean  @default(true)
+  clickCount     Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([appSlug])
+  @@index([isActive])
+}
+
+model PipelineCampaign {
+  id                 String    @id @default(cuid())
+  appSlug            String
+  offerSlug          String?
+  linkSlug           String?
+  title              String
+  channel            String
+  stage              String    @default("draft") // research | draft | shield_check | ready | published | measured | killed | scaled
+  hook               String    @db.Text
+  body               String    @db.Text
+  ctaText            String
+  shieldVerdict      String    @default("unchecked") // unchecked | clean | caution | blocked
+  shieldFlagCount    Int       @default(0)
+  shieldSummary      String?   @db.Text
+  shieldSnapshotJson Json?
+  publishedUrl       String?   @db.Text
+  publishedAt        DateTime?
+  notes              String?   @db.Text
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([appSlug])
+  @@index([stage])
+}
+
+model PipelineLead {
+  id           String   @id @default(cuid())
+  appSlug      String
+  offerSlug    String?
+  email        String
+  name         String?
+  source       String   @default("direct")
+  medium       String?
+  campaign     String?
+  linkSlug     String?
+  status       String   @default("captured") // captured | nurturing | qualified | converted | unsubscribed
+  forwardedTo  String?
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([appSlug, email])
+  @@index([appSlug])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PipelineEvent {
+  id           String   @id @default(cuid())
+  appSlug      String
+  offerSlug    String?
+  linkSlug     String?
+  campaignId   String?
+  type         String // view | profile_visit | click | lead | signup | conversion
+  valueCents   Int      @default(0)
+  currency     String   @default("GBP")
+  source       String   @default("direct")
+  medium       String?
+  campaign     String?
+  referrer     String?  @db.Text
+  path         String?  @db.Text
+  externalId   String?
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+
+  @@index([appSlug, type, createdAt])
+  @@index([linkSlug])
+  @@index([createdAt])
+}

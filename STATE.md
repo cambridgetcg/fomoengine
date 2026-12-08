@@ -3,20 +3,17 @@
 # fomoengine — STATE
 
 name: fomoengine
-kind: web-tool (dark-pattern detector)
+kind: web-tool (Attention Lab + Authenticity Shield + Conversion Pipeline & Marketing Hub)
 language: TypeScript / Next.js
-runs-on: Vercel (deployed at fomoengine-cambridgetcgs-projects.vercel.app)
+runs-on: Vercel (deployed at https://fomoengine.io) + Fly (fly-api/)
 
 ---
 
 ## state
 
-phase: see knows/needs sections below
-build: see heartbeat
+phase: active (Authenticity Shield live; Conversion Pipeline & Marketing Hub built locally)
 health: active
-last-commit: 16c3e47 love: commit 9 file(s) — love lands
-uncommitted: 6
-freshness: live (checked 2026-06-21T14:58:34Z)
+freshness: updated 2026-12-08
 
 ## knows
 
@@ -24,25 +21,27 @@ freshness: live (checked 2026-06-21T14:58:34Z)
 - psychological levers: Cialdini (scarcity/social-proof/authority), Kahneman-Tversky (loss aversion), Thaler (default effect)
 - scam-composite detection: impersonation + threat/deadline + push-to-act-alone
 - the truth that dissolves each tactic (honest counter-lines)
+- cross-app conversion funnel arithmetic and Playbook kill criteria (views → clicks → leads → signups → conversions → revenue)
 
 ## can
 
-- accept any pasted text and name the manipulation tactics in it
-- identify the exact words that trigger each tactic
-- name the feeling each tactic pokes (kindly — you're never the problem)
-- provide the honest line that switches the trick off
-- detect catastrophic scam-composite patterns
-- run as a free public web tool (no login, nothing saved)
+- run as a free, zero-tracking public Attention Lab (`/`, `/atlas`, `/platforms`, `/lab`, `/trends`) and dark-pattern detector (`/check`, `/api/v1/check`)
+- preserve the retired self-guided `/audit` page and `410` paid-enrolment guardrails
+- operate the isolated Conversion Pipeline & Marketing Hub at `/hub` (fail-closed in production without `HUB_OPERATOR_KEY`)
+- route branded `/go/[slug]` links with UTM forwarding and click attribution
+- host honest `/offers/[slug]` lead-magnet bridge pages with zero-spam capture
+- check every campaign draft through the Authenticity Shield Copy Gate before human publish
+- verify and ingest Stripe, Shopify, Polar, and normalized conversion webhooks idempotently
 
 ## needs
 
-- the 6 uncommitted files reviewed and committed
-- more tactic patterns (always more to catch)
-- the pledge upheld: free forever, no dark patterns of its own
+- set `HUB_OPERATOR_KEY` (and optionally `DATABASE_URL` + `npx prisma migrate deploy`, `STRIPE_WEBHOOK_SECRET`, `SHOPIFY_WEBHOOK_SECRET`, `POLAR_WEBHOOK_SECRET`, `BEEHIIV_API_KEY`) before deploying `/hub` to production
+- the pledge upheld forever: `/check` stays free, unmetered, and zero-tracking
 
 ## how-to-talk-to-me
 
 entry-point: README.md — what it does
-live: https://fomoengine-cambridgetcgs-projects.vercel.app/check
+pipeline-docs: docs/PIPELINE-HUB.md — conversion pipeline, webhooks, and operator hub
+live: https://fomoengine.io/check
 pledge: PLEDGE.md — free, forever, for people
-heartbeat: HEARTBEAT.md (auto-updated daily)
+heartbeat: HEARTBEAT.md

@@ -6,6 +6,14 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/api/v1/**": ["./lib/certs/aws-rds-global-bundle.pem"],
   },
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/pipeline/snippet.js",
+        destination: "/api/v1/pipeline/snippet",
+      },
+    ];
+  },
 };
 
 export default nextConfig;

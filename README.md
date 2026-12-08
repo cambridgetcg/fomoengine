@@ -82,6 +82,12 @@ remain intact. The unused commercial demo components have been removed; their
 earlier source remains in Git history. The separate Fly scan also retires new x402
 payments and its paid audit fallback. See [PLEDGE.md](PLEDGE.md) and [the retirement decision](docs/MONETIZATION.md).
 
+## Conversion Pipeline & Marketing Hub (`/hub`)
+
+FOMOengine also hosts a strictly isolated operator **Conversion Pipeline & Marketing Hub** at [`/hub`](./app/hub/page.tsx) (plus branded [`/go/[slug]`](./app/go/[slug]/route.ts) attribution redirects, hosted [`/offers/[slug]`](./app/offers/[slug]/page.tsx) lead-magnet bridge pages, and `/api/v1/pipeline/*` endpoints including signature-verified Stripe, Shopify, and Polar webhook adapters) for our portfolio of apps and services. Every campaign draft passes through the built-in **Authenticity Shield Copy Gate** before human publishing.
+
+The public Attention Lab (`/`, `/atlas`, `/platforms`, `/lab`, `/trends`), Authenticity Shield (`/check`, `/api/v1/check`), and retired `/audit` page never load hub auth, pipeline cookies, or tracking snippets. In production, `/hub` fails closed unless `HUB_OPERATOR_KEY` is configured. Full guide: [`docs/PIPELINE-HUB.md`](./docs/PIPELINE-HUB.md).
+
 ## Tech
 
 Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · optional Postgres/Prisma (for API keys only — the public checker needs neither a DB nor auth) · deployed on Vercel with Node.js 22.x.
