@@ -16,6 +16,18 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Prisma } from "@prisma/client";
+import { createInitialSeoGuidesSeed } from "@/lib/seo/seed-guides";
+import type {
+  GuideCategory,
+  GuideDifficulty,
+  GuideIntent,
+  GuidePublishMode,
+  GuideStatus,
+  SeoAuditSnapshot,
+  SeoGuideFaq,
+  SeoGuideRecord,
+  SeoGuideStep,
+} from "@/lib/seo/types";
 import { createInitialPipelineSeed } from "./seed";
 import {
   DEFAULT_KILL_RULES,
@@ -155,6 +167,45 @@ export interface RecordEventInput {
   metadata?: Record<string, unknown> | null;
 }
 
+export interface CreateGuideInput {
+  slug: string;
+  appSlug: string;
+  title: string;
+  shortTitle?: string;
+  metaTitle: string;
+  metaDescription: string;
+  excerpt: string;
+  category?: GuideCategory;
+  intent?: GuideIntent;
+  difficulty?: GuideDifficulty;
+  estimatedMinutes?: number;
+  primaryKeyword: string;
+  secondaryKeywords?: string[];
+  audience: string;
+  publishMode?: GuidePublishMode;
+  status?: GuideStatus;
+  canonicalUrl?: string | null;
+  sourceRef?: string | null;
+  prerequisites?: string[];
+  steps?: SeoGuideStep[];
+  faqs?: SeoGuideFaq[];
+  honestLimits?: string[];
+  evidenceSources?: string[];
+  relatedSlugs?: string[];
+  ctaLabel: string;
+  ctaUrl: string;
+  offerSlug?: string | null;
+  linkSlug?: string | null;
+  utmCampaign?: string | null;
+  verifiedAsOf?: string;
+  shieldSnapshot?: CopyGateSnapshot | null;
+  seoAuditSnapshot?: SeoAuditSnapshot | null;
+}
+
+export type UpdateGuideInput = Partial<Omit<CreateGuideInput, "slug" | "appSlug">> & {
+  publishedAt?: string | null;
+};
+
 export interface PipelineStore {
   getDiagnostics(): StorageDiagnostics;
   getSnapshot(): Promise<PipelineSnapshotData>;
@@ -171,6 +222,11 @@ export interface PipelineStore {
   createCampaign(input: CreateCampaignInput): Promise<PipelineCampaignRecord>;
   updateCampaign(id: string, input: UpdateCampaignInput): Promise<PipelineCampaignRecord | null>;
   deleteCampaign(id: string): Promise<boolean>;
+  listGuides(filter?: { appSlug?: string | null; status?: GuideStatus | null; publishMode?: GuidePublishMode | null }): Promise<SeoGuideRecord[]>;
+  getGuide(appSlug: string, slug: string): Promise<SeoGuideRecord | null>;
+  createGuide(input: CreateGuideInput): Promise<SeoGuideRecord>;
+  updateGuide(appSlug: string, slug: string, input: UpdateGuideInput): Promise<SeoGuideRecord | null>;
+  deleteGuide(appSlug: string, slug: string): Promise<boolean>;
   captureLead(input: CaptureLeadInput): Promise<{ lead: PipelineLeadRecord; created: boolean }>;
   updateLeadStatus(id: string, status: LeadStatus): Promise<PipelineLeadRecord | null>;
   updateLeadForwarding(id: string, forwardedTo: string): Promise<void>;
@@ -198,6 +254,35 @@ function asStringArray(raw: unknown): string[] {
 
 function asRecord(raw: unknown): Record<string, unknown> | null {
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+}
+
+function asGuideSteps(raw: unknown): SeoGuideStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === "object"))
+    .map((v) => ({
+      title: typeof v.title === "string" ? v.title : "",
+      instruction: typeof v.instruction === "string" ? v.instruction : "",
+      adminPath: typeof v.adminPath === "string" ? v.adminPath : null,
+      tip: typeof v.tip === "string" ? v.tip : null,
+      verify: typeof v.verify === "string" ? v.verify : null,
+    }))
+    .filter((s) => s.title.length > 0 && s.instruction.length > 0);
+}
+
+function asGuideFaqs(raw: unknown): SeoGuideFaq[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === "object"))
+    .map((v) => ({
+      question: typeof v.question === "string" ? v.question : "",
+      answer: typeof v.answer === "string" ? v.answer : "",
+    }))
+    .filter((f) => f.question.length > 0 && f.answer.length > 0);
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function asJsonValue(raw: unknown): Prisma.InputJsonValue | undefined {
@@ -238,6 +323,9 @@ export class FilePipelineStore implements PipelineStore {
       const raw = await readFile(this.filePath, "utf8");
       const parsed = JSON.parse(raw) as PipelineSnapshotData;
       if (parsed && parsed.version === 1 && Array.isArray(parsed.apps)) {
+        if (!Array.isArray(parsed.guides)) {
+          parsed.guides = createInitialSeoGuidesSeed();
+        }
         return parsed;
       }
     } catch {
@@ -529,6 +617,147 @@ export class FilePipelineStore implements PipelineStore {
     });
   }
 
+  async listGuides(filter?: {
+    appSlug?: string | null;
+    status?: GuideStatus | null;
+    publishMode?: GuidePublishMode | null;
+  }): Promise<SeoGuideRecord[]> {
+    const data = await this.readOrSeed();
+    return data.guides.filter((g) => {
+      if (filter?.appSlug && g.appSlug !== filter.appSlug) return false;
+      if (filter?.status && g.status !== filter.status) return false;
+      if (filter?.publishMode && g.publishMode !== filter.publishMode) return false;
+      return true;
+    });
+  }
+
+  async getGuide(appSlug: string, slug: string): Promise<SeoGuideRecord | null> {
+    const data = await this.readOrSeed();
+    return data.guides.find((g) => g.appSlug === appSlug && g.slug === slug) ?? null;
+  }
+
+  async createGuide(input: CreateGuideInput): Promise<SeoGuideRecord> {
+    return this.runMutating((data) => {
+      if (data.guides.some((g) => g.appSlug === input.appSlug && g.slug === input.slug)) {
+        throw new Error(`CONFLICT:Guide "${input.appSlug}/${input.slug}" already exists.`);
+      }
+      const now = new Date().toISOString();
+      const status = input.status ?? "draft";
+      const shield = input.shieldSnapshot ?? null;
+      const audit = input.seoAuditSnapshot ?? null;
+      const record: SeoGuideRecord = {
+        id: makeId("guide"),
+        slug: input.slug,
+        appSlug: input.appSlug,
+        title: input.title,
+        shortTitle: input.shortTitle?.trim() || input.title.slice(0, 60),
+        metaTitle: input.metaTitle,
+        metaDescription: input.metaDescription,
+        excerpt: input.excerpt,
+        category: input.category ?? "how-to",
+        intent: input.intent ?? "how-to",
+        difficulty: input.difficulty ?? "beginner",
+        estimatedMinutes: input.estimatedMinutes ?? 5,
+        primaryKeyword: input.primaryKeyword,
+        secondaryKeywords: input.secondaryKeywords ?? [],
+        audience: input.audience,
+        publishMode: input.publishMode ?? "hosted",
+        status,
+        canonicalUrl: input.canonicalUrl ?? null,
+        sourceRef: input.sourceRef ?? null,
+        prerequisites: input.prerequisites ?? [],
+        steps: input.steps ?? [],
+        faqs: input.faqs ?? [],
+        honestLimits: input.honestLimits ?? [],
+        evidenceSources: input.evidenceSources ?? [],
+        relatedSlugs: input.relatedSlugs ?? [],
+        ctaLabel: input.ctaLabel,
+        ctaUrl: input.ctaUrl,
+        offerSlug: input.offerSlug ?? null,
+        linkSlug: input.linkSlug ?? null,
+        utmCampaign: input.utmCampaign ?? null,
+        shieldVerdict: shield?.verdict ?? "unchecked",
+        shieldFlagCount: shield?.flagCount ?? 0,
+        shieldSummary: shield?.summary ?? null,
+        shieldSnapshot: shield,
+        seoScore: audit?.score ?? 0,
+        seoAuditSnapshot: audit,
+        verifiedAsOf: input.verifiedAsOf ?? todayIsoDate(),
+        publishedAt: status === "published" ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      data.guides.unshift(record);
+      return record;
+    });
+  }
+
+  async updateGuide(
+    appSlug: string,
+    slug: string,
+    input: UpdateGuideInput,
+  ): Promise<SeoGuideRecord | null> {
+    return this.runMutating((data) => {
+      const guide = data.guides.find((g) => g.appSlug === appSlug && g.slug === slug);
+      if (!guide) return null;
+      const now = new Date().toISOString();
+      if (input.title !== undefined) guide.title = input.title;
+      if (input.shortTitle !== undefined) guide.shortTitle = input.shortTitle;
+      if (input.metaTitle !== undefined) guide.metaTitle = input.metaTitle;
+      if (input.metaDescription !== undefined) guide.metaDescription = input.metaDescription;
+      if (input.excerpt !== undefined) guide.excerpt = input.excerpt;
+      if (input.category !== undefined) guide.category = input.category;
+      if (input.intent !== undefined) guide.intent = input.intent;
+      if (input.difficulty !== undefined) guide.difficulty = input.difficulty;
+      if (input.estimatedMinutes !== undefined) guide.estimatedMinutes = input.estimatedMinutes;
+      if (input.primaryKeyword !== undefined) guide.primaryKeyword = input.primaryKeyword;
+      if (input.secondaryKeywords !== undefined) guide.secondaryKeywords = input.secondaryKeywords;
+      if (input.audience !== undefined) guide.audience = input.audience;
+      if (input.publishMode !== undefined) guide.publishMode = input.publishMode;
+      if (input.canonicalUrl !== undefined) guide.canonicalUrl = input.canonicalUrl;
+      if (input.sourceRef !== undefined) guide.sourceRef = input.sourceRef;
+      if (input.prerequisites !== undefined) guide.prerequisites = input.prerequisites;
+      if (input.steps !== undefined) guide.steps = input.steps;
+      if (input.faqs !== undefined) guide.faqs = input.faqs;
+      if (input.honestLimits !== undefined) guide.honestLimits = input.honestLimits;
+      if (input.evidenceSources !== undefined) guide.evidenceSources = input.evidenceSources;
+      if (input.relatedSlugs !== undefined) guide.relatedSlugs = input.relatedSlugs;
+      if (input.ctaLabel !== undefined) guide.ctaLabel = input.ctaLabel;
+      if (input.ctaUrl !== undefined) guide.ctaUrl = input.ctaUrl;
+      if (input.offerSlug !== undefined) guide.offerSlug = input.offerSlug;
+      if (input.linkSlug !== undefined) guide.linkSlug = input.linkSlug;
+      if (input.utmCampaign !== undefined) guide.utmCampaign = input.utmCampaign;
+      if (input.verifiedAsOf !== undefined) guide.verifiedAsOf = input.verifiedAsOf;
+      if (input.shieldSnapshot !== undefined) {
+        guide.shieldSnapshot = input.shieldSnapshot;
+        guide.shieldVerdict = input.shieldSnapshot?.verdict ?? "unchecked";
+        guide.shieldFlagCount = input.shieldSnapshot?.flagCount ?? 0;
+        guide.shieldSummary = input.shieldSnapshot?.summary ?? null;
+      }
+      if (input.seoAuditSnapshot !== undefined) {
+        guide.seoAuditSnapshot = input.seoAuditSnapshot;
+        guide.seoScore = input.seoAuditSnapshot?.score ?? 0;
+      }
+      if (input.status !== undefined) {
+        guide.status = input.status;
+        if (input.status === "published" && !guide.publishedAt) {
+          guide.publishedAt = input.publishedAt ?? now;
+        }
+      }
+      guide.updatedAt = now;
+      return guide;
+    });
+  }
+
+  async deleteGuide(appSlug: string, slug: string): Promise<boolean> {
+    return this.runMutating((data) => {
+      const idx = data.guides.findIndex((g) => g.appSlug === appSlug && g.slug === slug);
+      if (idx === -1) return false;
+      data.guides.splice(idx, 1);
+      return true;
+    });
+  }
+
   async captureLead(input: CaptureLeadInput): Promise<{ lead: PipelineLeadRecord; created: boolean }> {
     return this.runMutating((data) => {
       const now = new Date().toISOString();
@@ -742,6 +971,54 @@ class PrismaPipelineStore implements PipelineStore {
             },
           });
         }
+      }
+    }
+    const existingGuides = await prisma.pipelineGuide.count();
+    if (existingGuides === 0) {
+      for (const g of createInitialSeoGuidesSeed()) {
+        await prisma.pipelineGuide.upsert({
+          where: { appSlug_slug: { appSlug: g.appSlug, slug: g.slug } },
+          create: {
+            appSlug: g.appSlug,
+            slug: g.slug,
+            title: g.title,
+            shortTitle: g.shortTitle,
+            metaTitle: g.metaTitle,
+            metaDescription: g.metaDescription,
+            excerpt: g.excerpt,
+            category: g.category,
+            intent: g.intent,
+            difficulty: g.difficulty,
+            estimatedMinutes: g.estimatedMinutes,
+            primaryKeyword: g.primaryKeyword,
+            secondaryKeywords: asJsonValue(g.secondaryKeywords),
+            audience: g.audience,
+            publishMode: g.publishMode,
+            status: g.status,
+            canonicalUrl: g.canonicalUrl,
+            sourceRef: g.sourceRef,
+            prerequisitesJson: asJsonValue(g.prerequisites),
+            stepsJson: asJsonValue(g.steps),
+            faqsJson: asJsonValue(g.faqs),
+            honestLimitsJson: asJsonValue(g.honestLimits),
+            evidenceSourcesJson: asJsonValue(g.evidenceSources),
+            relatedSlugsJson: asJsonValue(g.relatedSlugs),
+            ctaLabel: g.ctaLabel,
+            ctaUrl: g.ctaUrl,
+            offerSlug: g.offerSlug,
+            linkSlug: g.linkSlug,
+            utmCampaign: g.utmCampaign,
+            shieldVerdict: g.shieldVerdict,
+            shieldFlagCount: g.shieldFlagCount,
+            shieldSummary: g.shieldSummary,
+            shieldSnapshotJson: asJsonValue(g.shieldSnapshot),
+            seoScore: g.seoScore,
+            seoAuditJson: asJsonValue(g.seoAuditSnapshot),
+            verifiedAsOf: g.verifiedAsOf,
+            publishedAt: g.publishedAt ? new Date(g.publishedAt) : null,
+          },
+          update: {},
+        });
       }
     }
     this.seeded = true;
@@ -973,14 +1250,101 @@ class PrismaPipelineStore implements PipelineStore {
     };
   }
 
+  private mapGuide(row: {
+    id: string;
+    appSlug: string;
+    slug: string;
+    title: string;
+    shortTitle: string;
+    metaTitle: string;
+    metaDescription: string;
+    excerpt: string;
+    category: string;
+    intent: string;
+    difficulty: string;
+    estimatedMinutes: number;
+    primaryKeyword: string;
+    secondaryKeywords: unknown;
+    audience: string;
+    publishMode: string;
+    status: string;
+    canonicalUrl: string | null;
+    sourceRef: string | null;
+    prerequisitesJson: unknown;
+    stepsJson: unknown;
+    faqsJson: unknown;
+    honestLimitsJson: unknown;
+    evidenceSourcesJson: unknown;
+    relatedSlugsJson: unknown;
+    ctaLabel: string;
+    ctaUrl: string;
+    offerSlug: string | null;
+    linkSlug: string | null;
+    utmCampaign: string | null;
+    shieldVerdict: string;
+    shieldFlagCount: number;
+    shieldSummary: string | null;
+    shieldSnapshotJson: unknown;
+    seoScore: number;
+    seoAuditJson: unknown;
+    verifiedAsOf: string;
+    publishedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): SeoGuideRecord {
+    return {
+      id: row.id,
+      appSlug: row.appSlug,
+      slug: row.slug,
+      title: row.title,
+      shortTitle: row.shortTitle,
+      metaTitle: row.metaTitle,
+      metaDescription: row.metaDescription,
+      excerpt: row.excerpt,
+      category: row.category as GuideCategory,
+      intent: row.intent as GuideIntent,
+      difficulty: row.difficulty as GuideDifficulty,
+      estimatedMinutes: row.estimatedMinutes,
+      primaryKeyword: row.primaryKeyword,
+      secondaryKeywords: asStringArray(row.secondaryKeywords),
+      audience: row.audience,
+      publishMode: row.publishMode as GuidePublishMode,
+      status: row.status as GuideStatus,
+      canonicalUrl: row.canonicalUrl,
+      sourceRef: row.sourceRef,
+      prerequisites: asStringArray(row.prerequisitesJson),
+      steps: asGuideSteps(row.stepsJson),
+      faqs: asGuideFaqs(row.faqsJson),
+      honestLimits: asStringArray(row.honestLimitsJson),
+      evidenceSources: asStringArray(row.evidenceSourcesJson),
+      relatedSlugs: asStringArray(row.relatedSlugsJson),
+      ctaLabel: row.ctaLabel,
+      ctaUrl: row.ctaUrl,
+      offerSlug: row.offerSlug,
+      linkSlug: row.linkSlug,
+      utmCampaign: row.utmCampaign,
+      shieldVerdict: row.shieldVerdict as ShieldVerdict,
+      shieldFlagCount: row.shieldFlagCount,
+      shieldSummary: row.shieldSummary,
+      shieldSnapshot: (asRecord(row.shieldSnapshotJson) as CopyGateSnapshot | null) ?? null,
+      seoScore: row.seoScore,
+      seoAuditSnapshot: (asRecord(row.seoAuditJson) as SeoAuditSnapshot | null) ?? null,
+      verifiedAsOf: row.verifiedAsOf,
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
   async getSnapshot(): Promise<PipelineSnapshotData> {
     await this.ensureSeeded();
     const prisma = await this.db();
-    const [apps, offers, links, campaigns, leads, events] = await Promise.all([
+    const [apps, offers, links, campaigns, guides, leads, events] = await Promise.all([
       prisma.pipelineApp.findMany({ orderBy: { createdAt: "asc" } }),
       prisma.pipelineOffer.findMany({ orderBy: { createdAt: "asc" } }),
       prisma.pipelineLink.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.pipelineCampaign.findMany({ orderBy: { updatedAt: "desc" } }),
+      prisma.pipelineGuide.findMany({ orderBy: { updatedAt: "desc" } }),
       prisma.pipelineLead.findMany({ orderBy: { createdAt: "desc" }, take: 5000 }),
       prisma.pipelineEvent.findMany({ orderBy: { createdAt: "desc" }, take: MAX_STORED_EVENTS }),
     ]);
@@ -992,6 +1356,7 @@ class PrismaPipelineStore implements PipelineStore {
       offers: offers.map((r) => this.mapOffer(r)),
       links: links.map((r) => this.mapLink(r)),
       campaigns: campaigns.map((r) => this.mapCampaign(r)),
+      guides: guides.map((r) => this.mapGuide(r)),
       leads: leads.map((r) => this.mapLead(r)),
       events: events.map((r) => this.mapEvent(r)),
     };
@@ -1249,6 +1614,154 @@ class PrismaPipelineStore implements PipelineStore {
     }
   }
 
+  async listGuides(filter?: {
+    appSlug?: string | null;
+    status?: GuideStatus | null;
+    publishMode?: GuidePublishMode | null;
+  }): Promise<SeoGuideRecord[]> {
+    await this.ensureSeeded();
+    const prisma = await this.db();
+    const rows = await prisma.pipelineGuide.findMany({
+      where: {
+        ...(filter?.appSlug && { appSlug: filter.appSlug }),
+        ...(filter?.status && { status: filter.status }),
+        ...(filter?.publishMode && { publishMode: filter.publishMode }),
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map((r) => this.mapGuide(r));
+  }
+
+  async getGuide(appSlug: string, slug: string): Promise<SeoGuideRecord | null> {
+    await this.ensureSeeded();
+    const prisma = await this.db();
+    const row = await prisma.pipelineGuide.findUnique({
+      where: { appSlug_slug: { appSlug, slug } },
+    });
+    return row ? this.mapGuide(row) : null;
+  }
+
+  async createGuide(input: CreateGuideInput): Promise<SeoGuideRecord> {
+    await this.ensureSeeded();
+    const prisma = await this.db();
+    const status = input.status ?? "draft";
+    const shield = input.shieldSnapshot ?? null;
+    const audit = input.seoAuditSnapshot ?? null;
+    const row = await prisma.pipelineGuide.create({
+      data: {
+        appSlug: input.appSlug,
+        slug: input.slug,
+        title: input.title,
+        shortTitle: input.shortTitle?.trim() || input.title.slice(0, 60),
+        metaTitle: input.metaTitle,
+        metaDescription: input.metaDescription,
+        excerpt: input.excerpt,
+        category: input.category ?? "how-to",
+        intent: input.intent ?? "how-to",
+        difficulty: input.difficulty ?? "beginner",
+        estimatedMinutes: input.estimatedMinutes ?? 5,
+        primaryKeyword: input.primaryKeyword,
+        secondaryKeywords: asJsonValue(input.secondaryKeywords ?? []),
+        audience: input.audience,
+        publishMode: input.publishMode ?? "hosted",
+        status,
+        canonicalUrl: input.canonicalUrl ?? null,
+        sourceRef: input.sourceRef ?? null,
+        prerequisitesJson: asJsonValue(input.prerequisites ?? []),
+        stepsJson: asJsonValue(input.steps ?? []),
+        faqsJson: asJsonValue(input.faqs ?? []),
+        honestLimitsJson: asJsonValue(input.honestLimits ?? []),
+        evidenceSourcesJson: asJsonValue(input.evidenceSources ?? []),
+        relatedSlugsJson: asJsonValue(input.relatedSlugs ?? []),
+        ctaLabel: input.ctaLabel,
+        ctaUrl: input.ctaUrl,
+        offerSlug: input.offerSlug ?? null,
+        linkSlug: input.linkSlug ?? null,
+        utmCampaign: input.utmCampaign ?? null,
+        shieldVerdict: shield?.verdict ?? "unchecked",
+        shieldFlagCount: shield?.flagCount ?? 0,
+        shieldSummary: shield?.summary ?? null,
+        shieldSnapshotJson: asJsonValue(shield),
+        seoScore: audit?.score ?? 0,
+        seoAuditJson: asJsonValue(audit),
+        verifiedAsOf: input.verifiedAsOf ?? todayIsoDate(),
+        publishedAt: status === "published" ? new Date() : null,
+      },
+    });
+    return this.mapGuide(row);
+  }
+
+  async updateGuide(
+    appSlug: string,
+    slug: string,
+    input: UpdateGuideInput,
+  ): Promise<SeoGuideRecord | null> {
+    await this.ensureSeeded();
+    const prisma = await this.db();
+    const existing = await prisma.pipelineGuide.findUnique({
+      where: { appSlug_slug: { appSlug, slug } },
+    });
+    if (!existing) return null;
+    const shield = input.shieldSnapshot;
+    const audit = input.seoAuditSnapshot;
+    const row = await prisma.pipelineGuide.update({
+      where: { appSlug_slug: { appSlug, slug } },
+      data: {
+        ...(input.title !== undefined && { title: input.title }),
+        ...(input.shortTitle !== undefined && { shortTitle: input.shortTitle }),
+        ...(input.metaTitle !== undefined && { metaTitle: input.metaTitle }),
+        ...(input.metaDescription !== undefined && { metaDescription: input.metaDescription }),
+        ...(input.excerpt !== undefined && { excerpt: input.excerpt }),
+        ...(input.category !== undefined && { category: input.category }),
+        ...(input.intent !== undefined && { intent: input.intent }),
+        ...(input.difficulty !== undefined && { difficulty: input.difficulty }),
+        ...(input.estimatedMinutes !== undefined && { estimatedMinutes: input.estimatedMinutes }),
+        ...(input.primaryKeyword !== undefined && { primaryKeyword: input.primaryKeyword }),
+        ...(input.secondaryKeywords !== undefined && { secondaryKeywords: asJsonValue(input.secondaryKeywords) }),
+        ...(input.audience !== undefined && { audience: input.audience }),
+        ...(input.publishMode !== undefined && { publishMode: input.publishMode }),
+        ...(input.status !== undefined && { status: input.status }),
+        ...(input.canonicalUrl !== undefined && { canonicalUrl: input.canonicalUrl }),
+        ...(input.sourceRef !== undefined && { sourceRef: input.sourceRef }),
+        ...(input.prerequisites !== undefined && { prerequisitesJson: asJsonValue(input.prerequisites) }),
+        ...(input.steps !== undefined && { stepsJson: asJsonValue(input.steps) }),
+        ...(input.faqs !== undefined && { faqsJson: asJsonValue(input.faqs) }),
+        ...(input.honestLimits !== undefined && { honestLimitsJson: asJsonValue(input.honestLimits) }),
+        ...(input.evidenceSources !== undefined && { evidenceSourcesJson: asJsonValue(input.evidenceSources) }),
+        ...(input.relatedSlugs !== undefined && { relatedSlugsJson: asJsonValue(input.relatedSlugs) }),
+        ...(input.ctaLabel !== undefined && { ctaLabel: input.ctaLabel }),
+        ...(input.ctaUrl !== undefined && { ctaUrl: input.ctaUrl }),
+        ...(input.offerSlug !== undefined && { offerSlug: input.offerSlug }),
+        ...(input.linkSlug !== undefined && { linkSlug: input.linkSlug }),
+        ...(input.utmCampaign !== undefined && { utmCampaign: input.utmCampaign }),
+        ...(input.verifiedAsOf !== undefined && { verifiedAsOf: input.verifiedAsOf }),
+        ...(input.status === "published" && !existing.publishedAt && { publishedAt: new Date() }),
+        ...(shield !== undefined && {
+          shieldVerdict: shield?.verdict ?? "unchecked",
+          shieldFlagCount: shield?.flagCount ?? 0,
+          shieldSummary: shield?.summary ?? null,
+          shieldSnapshotJson: asJsonValue(shield),
+        }),
+        ...(audit !== undefined && {
+          seoScore: audit?.score ?? 0,
+          seoAuditJson: asJsonValue(audit),
+        }),
+      },
+    });
+    return this.mapGuide(row);
+  }
+
+  async deleteGuide(appSlug: string, slug: string): Promise<boolean> {
+    await this.ensureSeeded();
+    const prisma = await this.db();
+    try {
+      await prisma.pipelineGuide.delete({ where: { appSlug_slug: { appSlug, slug } } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async captureLead(input: CaptureLeadInput): Promise<{ lead: PipelineLeadRecord; created: boolean }> {
     await this.ensureSeeded();
     const prisma = await this.db();
@@ -1444,6 +1957,21 @@ class HybridPipelineStore implements PipelineStore {
   }
   deleteCampaign(id: string) {
     return this.run((s) => s.deleteCampaign(id));
+  }
+  listGuides(filter?: { appSlug?: string | null; status?: GuideStatus | null; publishMode?: GuidePublishMode | null }) {
+    return this.run((s) => s.listGuides(filter));
+  }
+  getGuide(appSlug: string, slug: string) {
+    return this.run((s) => s.getGuide(appSlug, slug));
+  }
+  createGuide(input: CreateGuideInput) {
+    return this.run((s) => s.createGuide(input));
+  }
+  updateGuide(appSlug: string, slug: string, input: UpdateGuideInput) {
+    return this.run((s) => s.updateGuide(appSlug, slug, input));
+  }
+  deleteGuide(appSlug: string, slug: string) {
+    return this.run((s) => s.deleteGuide(appSlug, slug));
   }
   captureLead(input: CaptureLeadInput) {
     return this.run((s) => s.captureLead(input));

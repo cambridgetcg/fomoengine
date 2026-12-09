@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   AppWindow,
+  BookOpen,
   Code2,
   Link2,
   LogOut,
@@ -20,6 +21,7 @@ import { IntegrateSection } from "./IntegrateSection";
 import { LeadsEventsSection } from "./LeadsEventsSection";
 import { LinksSection } from "./LinksSection";
 import { OverviewSection } from "./OverviewSection";
+import { SeoGuidesSection } from "./SeoGuidesSection";
 import type { HubPayload, HubTab } from "./types";
 
 const WINDOWS: AnalyticsWindow[] = ["7d", "14d", "30d", "60d", "all"];
@@ -29,6 +31,7 @@ const NAV_ITEMS: { id: HubTab; label: string; icon: typeof Activity }[] = [
   { id: "apps", label: "Apps & Offers", icon: AppWindow },
   { id: "links", label: "Links (/go/)", icon: Link2 },
   { id: "campaigns", label: "Campaigns & Copy Gate", icon: Megaphone },
+  { id: "guides", label: "SEO Guides", icon: BookOpen },
   { id: "leads", label: "Leads & Revenue", icon: Users },
   { id: "integrate", label: "Integrate", icon: Code2 },
 ];
@@ -256,6 +259,13 @@ export function HubWorkspace({ initialData }: { initialData: HubPayload }) {
           )}
           {tab === "campaigns" && (
             <CampaignsCopyGateSection
+              data={data}
+              selectedAppSlug={selectedAppSlug}
+              onMutated={handleMutated}
+            />
+          )}
+          {tab === "guides" && (
+            <SeoGuidesSection
               data={data}
               selectedAppSlug={selectedAppSlug}
               onMutated={handleMutated}

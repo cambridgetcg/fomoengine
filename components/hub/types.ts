@@ -1,5 +1,6 @@
 import type { PortfolioAnalytics } from "@/lib/pipeline/analytics";
 import type { OperatorAuthStatus } from "@/lib/pipeline/auth";
+import type { SeoGuideRecord } from "@/lib/seo/types";
 import type {
   PipelineAppRecord,
   PipelineCampaignRecord,
@@ -29,6 +30,7 @@ export interface HubPayload {
   offers: PipelineOfferRecord[];
   links: PipelineLinkRecord[];
   campaigns: PipelineCampaignRecord[];
+  guides: SeoGuideRecord[];
   leads: PipelineLeadRecord[];
   totalLeadCount: number;
   recentEvents: PipelineEventRecord[];
@@ -39,6 +41,7 @@ export type HubTab =
   | "apps"
   | "links"
   | "campaigns"
+  | "guides"
   | "leads"
   | "integrate";
 

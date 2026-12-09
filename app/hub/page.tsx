@@ -46,6 +46,7 @@ export default async function HubPage() {
     offers: snapshot.offers,
     links: snapshot.links,
     campaigns: snapshot.campaigns,
+    guides: snapshot.guides,
     leads: snapshot.leads.slice(0, 250),
     totalLeadCount: snapshot.leads.length,
     recentEvents: snapshot.events.slice(0, 150),

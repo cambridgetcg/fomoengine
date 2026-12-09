@@ -14,7 +14,9 @@ The Conversion Pipeline & Marketing Hub lives inside `fomoengine` as a strictly 
 ### Operator cockpit
 - `GET /hub` (`/dashboard` redirects here) — Portfolio overview, funnel pipeline, Playbook kill-criteria alerts, Apps & Offers registry, `/go/` short-link router, Campaigns & Shield Copy Gate, Leads & Revenue manager, and per-app integration snippets.
 
-### Public conversion surfaces
+### Public conversion & organic SEO surfaces
+- `GET /guides`, `GET /guides/[appSlug]`, `GET /guides/[appSlug]/[slug]` — Multi-product, code-verified **SEO How-To Guide Engine** (starting with RewardsPro's 10-guide Shopify store-credit cluster + TaxSorted, Cambridge TCG, and AgentTool). Emits Schema.org `HowTo`, `Article`, `FAQPage`, `CollectionPage`, and `BreadcrumbList` JSON-LD, enforces honest canonical ownership (preventing duplicate-content cannibalization with sibling product domains like `rewardspro.io`), and stays zero-cookie and strictly isolated from `/check`.
+- `GET /llms.txt` — AI-discovery plain-text index listing the free Attention Lab, Authenticity Shield, and all published How-To Guides.
 - `GET /go/[slug]` — Branded short-link redirector (307, `no-store`, zero cookies) that increments clicks, logs a `click` funnel event, and forwards UTM parameters.
 - `GET /offers/[slug]` — Hosted, honest lead-magnet / offer bridge pages ("What is included" + "Honest limits / Skip if" + zero-spam email capture).
 - `GET /api/v1/pipeline/snippet.js?app=<slug>` — Lightweight, zero-cookie, Do-Not-Track-respecting attribution snippet for external apps.
@@ -33,6 +35,9 @@ The Conversion Pipeline & Marketing Hub lives inside `fomoengine` as a strictly 
 - `GET, POST /api/v1/pipeline/links` · `PATCH /api/v1/pipeline/links/[slug]`
 - `GET, POST /api/v1/pipeline/campaigns` · `PATCH, DELETE /api/v1/pipeline/campaigns/[id]`
 - `POST /api/v1/pipeline/copy-check` — Live Authenticity Shield Copy Gate (`clean` / `caution` / `blocked`)
+- `GET, POST /api/v1/pipeline/guides` · `GET, PATCH, DELETE /api/v1/pipeline/guides/[appSlug]/[slug]` — Structured How-To Guide CRUD with automatic Authenticity Shield + Product Truth Policy + Technical SEO audit gating
+- `POST /api/v1/pipeline/guides/audit` — Dry-run SEO, Product Truth (`claims.toml` / UTM hygiene), and Shield audit on any guide draft
+- `GET /api/v1/pipeline/guides/export?app=<slug>&format=rewardspro-html|markdown|jsonld|sitemap|llms|indexnow` — Deterministic static exporter (also runnable via `npx tsx scripts/export-seo-guides.ts`)
 - `GET /api/v1/pipeline/leads?format=csv` · `PATCH /api/v1/pipeline/leads/[id]`
 
 ## Hybrid storage
