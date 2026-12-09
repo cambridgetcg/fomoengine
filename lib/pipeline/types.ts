@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SeoGuideRecord } from "@/lib/seo/types";
 
 export const APP_STATUSES = ["active", "pilot", "paused", "archived"] as const;
 export type AppStatus = (typeof APP_STATUSES)[number];
@@ -202,6 +203,7 @@ export interface PipelineSnapshotData {
   offers: PipelineOfferRecord[];
   links: PipelineLinkRecord[];
   campaigns: PipelineCampaignRecord[];
+  guides: SeoGuideRecord[];
   leads: PipelineLeadRecord[];
   events: PipelineEventRecord[];
 }

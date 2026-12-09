@@ -14,7 +14,13 @@ const navigation = [
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/hub" || pathname.startsWith("/hub/") || pathname.startsWith("/offers/")) {
+  if (
+    pathname === "/hub" ||
+    pathname.startsWith("/hub/") ||
+    pathname.startsWith("/offers/") ||
+    pathname === "/guides" ||
+    pathname.startsWith("/guides/")
+  ) {
     return <>{children}</>;
   }
 

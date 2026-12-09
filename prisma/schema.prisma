@@ -621,3 +621,50 @@ model PipelineEvent {
   @@index([linkSlug])
   @@index([createdAt])
 }
+
+model PipelineGuide {
+  id                  String    @id @default(cuid())
+  appSlug             String
+  slug                String
+  title               String
+  shortTitle          String
+  metaTitle           String
+  metaDescription     String    @db.Text
+  excerpt             String    @db.Text
+  category            String    @default("how-to")
+  intent              String    @default("how-to")
+  difficulty          String    @default("beginner")
+  estimatedMinutes    Int       @default(5)
+  primaryKeyword      String
+  secondaryKeywords   Json?
+  audience            String
+  publishMode         String    @default("hosted") // hosted | export-canonical | synced-external
+  status              String    @default("draft") // idea | draft | review | published | archived
+  canonicalUrl        String?   @db.Text
+  sourceRef           String?   @db.Text
+  prerequisitesJson   Json?
+  stepsJson           Json?
+  faqsJson            Json?
+  honestLimitsJson    Json?
+  evidenceSourcesJson Json?
+  relatedSlugsJson    Json?
+  ctaLabel            String
+  ctaUrl              String    @db.Text
+  offerSlug           String?
+  linkSlug            String?
+  utmCampaign         String?
+  shieldVerdict       String    @default("unchecked")
+  shieldFlagCount     Int       @default(0)
+  shieldSummary       String?   @db.Text
+  shieldSnapshotJson  Json?
+  seoScore            Int       @default(0)
+  seoAuditJson        Json?
+  verifiedAsOf        String
+  publishedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([appSlug, slug])
+  @@index([appSlug, status])
+  @@index([publishMode, status])
+}

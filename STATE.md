@@ -27,7 +27,8 @@ freshness: updated 2026-12-08
 
 - run as a free, zero-tracking public Attention Lab (`/`, `/atlas`, `/platforms`, `/lab`, `/trends`) and dark-pattern detector (`/check`, `/api/v1/check`)
 - preserve the retired self-guided `/audit` page and `410` paid-enrolment guardrails
-- operate the isolated Conversion Pipeline & Marketing Hub at `/hub` (fail-closed in production without `HUB_OPERATOR_KEY`)
+- operate the isolated Conversion Pipeline, SEO How-To Guide Engine & Marketing Hub at `/hub` (fail-closed in production without `HUB_OPERATOR_KEY`)
+- publish and export code-verified, Authenticity-Shield-checked how-to guides across products at `/guides`, `/guides/[appSlug]`, `/guides/[appSlug]/[slug]`, `/sitemap.xml`, and `/llms.txt` (starting with RewardsPro + multi-target `rewardspro.io` HTML / Markdown / IndexNow exporter)
 - route branded `/go/[slug]` links with UTM forwarding and click attribution
 - host honest `/offers/[slug]` lead-magnet bridge pages with zero-spam capture
 - check every campaign draft through the Authenticity Shield Copy Gate before human publish

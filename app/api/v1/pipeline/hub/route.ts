@@ -46,6 +46,9 @@ export async function GET(req: NextRequest) {
   const scopedOffers = appSlugFilter
     ? snapshot.offers.filter((o) => o.appSlug === appSlugFilter)
     : snapshot.offers;
+  const scopedGuides = appSlugFilter
+    ? snapshot.guides.filter((g) => g.appSlug === appSlugFilter)
+    : snapshot.guides;
 
   const lastEventByApp: Record<string, string | null> = {};
   for (const app of snapshot.apps) {
@@ -64,6 +67,7 @@ export async function GET(req: NextRequest) {
     offers: scopedOffers,
     links: scopedLinks,
     campaigns: scopedCampaigns,
+    guides: scopedGuides,
     leads: scopedLeads.slice(0, 250),
     totalLeadCount: scopedLeads.length,
     recentEvents: scopedEvents.slice(0, 150),
