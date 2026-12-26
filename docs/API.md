@@ -49,7 +49,7 @@ curl -s https://YOUR_HOST/api/v1/check \
         "lever": "We want what's running out of time more than we should.",
         "why": "It makes time the scarce thing…",
         "whatToDo": "Take the time you actually need…",
-        "evidence": "04:59",              // the exact span that triggered it
+        "evidence": "04:59",              // the span of your text that triggered it, or null
         "confidence": "likely",           // "likely" | "possible"
         "severity": "caution",            // "info" | "caution" | "danger"
         "citation": "Mathur et al. 2019; FTC 2022 §1; EU DSA Art. 25",
@@ -72,6 +72,13 @@ curl -s https://YOUR_HOST/api/v1/check \
 
 The user-facing `why` / `whatToDo` / `citation` come from a vetted taxonomy, never
 free-form model text — so the API can't improvise something defamatory or alarmist.
+`evidence` is always words from your text. When the AI reader quotes something that
+isn't there, `evidence` is `null` and `confidence` is `possible`.
+
+`checkedBy` names what read the text: plain rules plus an AI reader, plain rules
+because no AI model is configured, or plain rules because the AI reader gave no usable
+answer that time.
+
 `ruleset.version` identifies the detector snapshot, not the present legal validity
 of every source label. Consumers of the API must verify current primary sources
 before relying on a citation for legal or compliance decisions.

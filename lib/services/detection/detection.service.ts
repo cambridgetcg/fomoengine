@@ -67,7 +67,7 @@ export interface Flag {
   truth: string;
   citation: string;
   severity: Severity;
-  /** The exact quoted span that triggered the flag, or null if AI-inferred without a clean span. */
+  /** The span of the pasted text that triggered the flag, or null if the AI gave none that occurs in it. */
   evidence: string | null;
   confidence: ConfidenceBand;
   /** Substrate honesty: how this flag was found. */
@@ -101,6 +101,22 @@ interface RawAiFlag {
 const DISCLAIMER =
   "I read only the words you pasted — I did not visit any website. I name patterns that are consistent with manipulation; I do not claim any specific person, product, or review is fraudulent. You decide.";
 
+/**
+ * The span of `text` the model quoted, as it stands in `text`, or null if it isn't there.
+ * Case, whitespace and curly quotes may differ; the words may not.
+ */
+function findInText(text: string, quoted: unknown): string | null {
+  if (typeof quoted !== "string") return null;
+  const words = quoted.trim().replace(/^["'“”‘’]+|["'“”‘’]+$|(?:…|\.{3})$/g, "").trim();
+  if (words.length < 2) return null;
+  const pattern = words
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/['‘’]/g, "['‘’]")
+    .replace(/["“”]/g, '["“”]')
+    .replace(/\s+/g, "\\s+");
+  return new RegExp(pattern, "i").exec(text)?.[0] ?? null;
+}
+
 export class DetectionService {
   async analyze(rawText: string, options: AnalyzeOptions = {}): Promise<AnalysisResult> {
     const text = rawText.slice(0, MAX_CHARS);
@@ -122,14 +138,18 @@ export class DetectionService {
         aiUsed = true;
         for (const af of aiFlags) {
           const id = af.category_id as CategoryId;
-          if (!CATEGORY_BY_ID[id]) continue; // ignore anything off-taxonomy
+          // Ignore anything off-taxonomy, and the scam alarm: only step 3 raises that.
+          if (!AI_CLASSIFIABLE.some((c) => c.id === id)) continue;
           const existing = byId.get(id);
           if (existing) {
             existing.source = "rules+ai";
             existing.confidence = "likely";
           } else {
-            const band: ConfidenceBand = (af.confidence ?? 0.6) >= 0.65 ? "likely" : "possible";
-            byId.set(id, this.toFlag(id, af.evidence?.trim() || null, band, "ai"));
+            // Show the words from the paste, never the model's version of them. A quote
+            // we can't find there isn't evidence, so the flag drops to "possible".
+            const evidence = findInText(text, af.evidence);
+            const band: ConfidenceBand = evidence && (af.confidence ?? 0.6) >= 0.65 ? "likely" : "possible";
+            byId.set(id, this.toFlag(id, evidence, band, "ai"));
           }
         }
       } catch (err) {
@@ -205,8 +225,11 @@ export class DetectionService {
   }
 
   private describeCheckedBy(provider: Provider, aiUsed: boolean, model: string): string {
-    if (provider === "fallback" || !aiUsed) {
+    if (provider === "fallback") {
       return "Checked by: plain rules only (no AI model configured). It still works — just less nuanced.";
+    }
+    if (!aiUsed) {
+      return `Checked by: plain rules only. The AI reader (${model}) gave no usable answer this time, so this check is less nuanced.`;
     }
     return `Checked by: plain rules + an AI reader (${model}).`;
   }
@@ -252,21 +275,16 @@ export class DetectionService {
     return this.parseFlags(json);
   }
 
+  /** Throws when the reply isn't the JSON we asked for, so analyze() never claims an AI reader checked it. */
   private parseFlags(raw: string): RawAiFlag[] {
     let s = raw.trim();
     // Strip code fences if the model wrapped its JSON.
     const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/);
     if (fence) s = fence[1].trim();
-    try {
-      const parsed = JSON.parse(s);
-      const arr = Array.isArray(parsed) ? parsed : parsed.flags;
-      if (!Array.isArray(arr)) return [];
-      return arr.filter((f): f is RawAiFlag => f && typeof f.category_id === "string");
-    } catch (err) {
-      // Don't swallow failures silently — log them so the system is honest about its state
-      console.error("[detection] failed to parse AI response flags:", err instanceof Error ? err.message : String(err));
-      return [];
-    }
+    const parsed = JSON.parse(s);
+    const arr = Array.isArray(parsed) ? parsed : parsed?.flags;
+    if (!Array.isArray(arr)) throw new Error("AI response has no flags array");
+    return arr.filter((f): f is RawAiFlag => f && typeof f.category_id === "string");
   }
 
   private async callOpenAI(system: string, user: string, model: string): Promise<string> {
