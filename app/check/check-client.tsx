@@ -158,6 +158,9 @@ function Results({ result, checkedText }: { result: AnalysisResult; checkedText:
       <h2 className={`text-lg font-semibold ${result.scamWarning ? "text-red-700" : result.scamCaution ? "text-amber-800" : "text-neutral-900"}`}>
         {result.summary}
       </h2>
+      {result.scamCaution && result.scamReasons.length > 0 && (
+        <p className="mt-2 text-neutral-800">I say this because it {result.scamReasons.join(", and it ")}.</p>
+      )}
 
       <p className="mt-2 text-sm leading-relaxed text-neutral-600">
         These are textual cues, not verified intent, fraud, or a reading of your emotions.
@@ -255,7 +258,11 @@ function FlagCard({ flag, allowExperiment }: { flag: Flag; allowExperiment: bool
       <div className="mt-2.5 space-y-0.5 text-xs text-neutral-400">
         {flag.evidence && (
           <p>
-            Spotted in your text: <q className="italic">{flag.evidence}</q>
+            {flag.categoryId === "scam_composite" ? (
+              <>Because it: {flag.evidence}</>
+            ) : (
+              <>Spotted in your text: <q className="italic">{flag.evidence}</q></>
+            )}
           </p>
         )}
         <p>

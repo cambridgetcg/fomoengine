@@ -43,6 +43,7 @@ curl -s https://YOUR_HOST/api/v1/check \
     "summary": "This uses 2 pressure tactics worth knowing about. You still get to decide, unhurried.",
     "scamWarning": false,             // the alarm: this matches a known scam pattern
     "scamCaution": false,             // not enough for the alarm; the summary says how to check
+    "scamReasons": [],                // what the alarm or the caution rests on
     "flags": [
       {
         "label": "Manufactured urgency",
@@ -73,7 +74,8 @@ curl -s https://YOUR_HOST/api/v1/check \
 
 The user-facing `why` / `whatToDo` / `citation` come from a vetted taxonomy, never
 free-form model text — so the API can't improvise something defamatory or alarmist.
-`evidence` is always words from your text. When the AI reader quotes something that
+`evidence` is always words from your text, except for the scam alarm, where it lists the
+reasons. When the AI reader quotes something that
 isn't there, `evidence` is `null` and `confidence` is `possible`.
 
 `checkedBy` names what read the text: plain rules plus an AI reader, plain rules

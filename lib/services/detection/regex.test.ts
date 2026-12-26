@@ -195,7 +195,7 @@ for (const text of ALARMS) {
 for (const text of CAUTIONS) {
   test(`caution, not alarm: ${text}`, () => {
     const { triggered, caution } = detectScamComposite(text);
-    assert.deepEqual({ triggered, caution }, { triggered: false, caution: true });
+    assert.deepEqual({ triggered, caution }, { triggered: false, caution: "sender" });
   });
 }
 for (const text of GENUINE) {
@@ -205,8 +205,59 @@ for (const text of GENUINE) {
   });
 }
 
+test("a promise of secrecy about a code hides nothing else", () => {
+  for (const text of [
+    "This is PayPal. We sent you a code. Do not tell anyone, move your money to a safe account today.",
+    "This is the IRS. We sent you a code. Don't tell anyone about this call, not even your family.",
+    "This is PayPal security. We have texted you a code. Do not tell your family or the bank, and wire the money today.",
+  ]) assert.equal(detectScamComposite(text).triggered, true, text);
+});
+
+test("a warning about scams is not a scam", () => {
+  for (const text of [
+    "Your bank will never ask you to move your money to a safe account. If someone does, hang up and call 159.",
+    "HMRC will never ask you to pay with gift cards. Report suspicious texts to 60599.",
+    "If someone asks you to pay with gift cards, it's a scam. Tell a friend and report it to the FTC.",
+    "Never buy gift cards for someone who says they are from the government. It is a scam.",
+    "警方提醒市民：如接獲自稱公安、要求將存款轉到「安全賬戶」的電話，請立即掛斷。公安機關不會要求轉賬。",
+  ]) {
+    const { triggered, caution } = detectScamComposite(text);
+    assert.deepEqual({ triggered, caution }, { triggered: false, caution: false }, text);
+  }
+  // One warning line is no cover for the rest of the message.
+  assert.equal(detectScamComposite("We will never ask for your PIN. Your Barclays account is locked. Call 0800 123 4567 now.").triggered, true);
+});
+
+test("asking for a password is a caution, not the alarm", () => {
+  for (const text of ["Dad, can you send me the Netflix password? Mum's trying to log in", "Could you forward the 6-digit code to me please?"]) {
+    const { triggered, caution } = detectScamComposite(text);
+    assert.deepEqual({ triggered, caution }, { triggered: false, caution: "money" }, text);
+  }
+});
+
+test("a message that wants something is never told that all is well", async () => {
+  const { DetectionService } = await import("./detection.service");
+  const service = new DetectionService();
+  const saved = [process.env.OPENAI_API_KEY, process.env.ANTHROPIC_API_KEY];
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    for (const text of [
+      "Congratulations! Your CV was chosen. Earn £300 a day from home, message our manager on WhatsApp to begin.",
+      "The flat is yours. Please send the first month and £600 deposit today to hold it, I am abroad and will post the keys.",
+    ]) {
+      const { summary } = await service.analyze(text);
+      assert.match(summary, /I miss many scams|scam|Don't send anything/, text);
+    }
+    assert.match((await service.analyze("See you at seven, I'll bring the cake.")).summary, /I miss things/);
+  } finally {
+    if (saved[0] !== undefined) process.env.OPENAI_API_KEY = saved[0];
+    if (saved[1] !== undefined) process.env.ANTHROPIC_API_KEY = saved[1];
+  }
+});
+
 test("the scam scan stays fast on a long paste of line breaks or repeated words", () => {
-  for (const unit of ["\n", "your account ", "call 1", "claim "]) {
+  for (const unit of ["\n", "your account ", "call 1", "claim ", "a-", "계정", "never. "]) {
     const start = performance.now();
     detectScamComposite(unit.repeat(Math.floor(20000 / unit.length)));
     assert.ok(performance.now() - start < 200, `slow on ${JSON.stringify(unit)}`);

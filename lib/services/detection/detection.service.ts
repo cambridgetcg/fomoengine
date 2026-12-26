@@ -29,7 +29,7 @@ import {
   type Principle,
   type Severity,
 } from "./taxonomy";
-import { scanWithRules, detectScamComposite } from "./regex.service";
+import { scanWithRules, detectScamComposite, type ScamComposite } from "./regex.service";
 import { RULESET_DISCLOSURE, type RulesetDisclosure } from "./ruleset";
 
 const MAX_CHARS = 20000;
@@ -82,6 +82,8 @@ export interface AnalysisResult {
   scamWarning: boolean;
   /** Short of the alarm, but it asks for something the way scams do. The summary says how to check. */
   scamCaution: boolean;
+  /** What the alarm or the caution rests on, in plain words. Empty when there is neither. */
+  scamReasons: string[];
   /** Exactly what checked the text — substrate honesty. */
   checkedBy: string;
   /** The standing disclaimer shown with every result. */
@@ -173,9 +175,10 @@ export class DetectionService {
     const flags = this.sortFlags(Array.from(byId.values()));
     return {
       flags,
-      summary: this.buildSummary(flags, composite.triggered, composite.caution),
+      summary: this.buildSummary(flags, composite),
       scamWarning: composite.triggered,
-      scamCaution: composite.caution,
+      scamCaution: Boolean(composite.caution),
+      scamReasons: composite.triggered || composite.caution ? composite.reasons : [],
       checkedBy: this.describeCheckedBy(provider, aiUsed, model),
       disclaimer: DISCLAIMER,
       ruleset: RULESET_DISCLOSURE,
@@ -213,21 +216,27 @@ export class DetectionService {
     return flags.sort((a, b) => sev[a.severity] - sev[b.severity]);
   }
 
-  private buildSummary(flags: Flag[], scam: boolean, caution: boolean): string {
-    if (scam) {
+  private buildSummary(flags: Flag[], scam: ScamComposite): string {
+    if (scam.triggered) {
       return "⚠ This matches a known scam pattern. Slow down — do not call, click, or pay anything right now.";
     }
-    if (caution) {
+    if (scam.caution === "family") {
+      return "This may not be who it says it is. Before you do anything, ring them on the number you already had.";
+    }
+    if (scam.caution === "money") {
+      return "This asks for money or a code the way scams do. Don't send anything yet. Check with the person or company another way, and tell someone you trust.";
+    }
+    if (scam.caution) {
       return "This could be a scam, or it could be genuine: the words alone can't tell. Don't use the link or number in it. Go to the company's own site or app, or call a number you already had.";
     }
+    // Most scams get past a list of patterns, so silence from this one is never good news.
+    const unsure = scam.wantsSomething
+      ? "It does want something from you, and I miss many scams: check with the sender another way before you click, pay or reply."
+      : "I read only these words, and I miss things. Trust your gut.";
     const n = flags.length;
-    if (n === 0) {
-      return "Nothing clearly manipulative stood out. Still trust your gut — and remember I only see the words you pasted.";
-    }
-    if (n === 1) {
-      return "This uses 1 pressure tactic worth knowing about. You still get to decide, unhurried.";
-    }
-    return `This uses ${n} pressure tactics worth knowing about. You still get to decide, unhurried.`;
+    if (n === 0) return `I don't see a pressure tactic I know. ${unsure}`;
+    const tactics = n === 1 ? "1 pressure tactic" : `${n} pressure tactics`;
+    return `This uses ${tactics} worth knowing about. ${scam.wantsSomething ? unsure : "You still get to decide, unhurried."}`;
   }
 
   private describeCheckedBy(provider: Provider, aiUsed: boolean, model: string): string {

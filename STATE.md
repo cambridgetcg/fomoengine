@@ -19,7 +19,7 @@ freshness: updated 2026-12-08
 
 - manipulation tactic detection: fake countdowns, scarcity ("only 2 left"), guilt-trip buttons, social proof, authority appeals
 - psychological levers: Cialdini (scarcity/social-proof/authority), Kahneman-Tversky (loss aversion), Thaler (default effect)
-- scam-composite detection: any three of impersonation, threat/deadline, push-to-act-now, push-to-act-alone, or two when one is aimed at the reader; a caution short of that
+- scam-composite detection: any three of impersonation, threat/deadline, push-to-act-now, push-to-act-alone, or two when one is aimed at the reader; a caution short of that, and a plain "it wants something from you" when no trick is recognised
 - the truth that dissolves each tactic (honest counter-lines)
 - cross-app conversion funnel arithmetic and Playbook kill criteria (views → clicks → leads → signups → conversions → revenue)
 
