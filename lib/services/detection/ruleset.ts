@@ -7,8 +7,8 @@
  */
 export const RULESET_DISCLOSURE = Object.freeze({
   id: "authenticity-shield",
-  version: "2026-09-02.1",
-  snapshotDate: "2026-09-02",
+  version: "2026-12-26.1",
+  snapshotDate: "2026-12-26",
   citationStatus: "reference-labels" as const,
   citationNotice:
     "Citations are research leads and source labels, not live legal authority. Laws and guidance can change; verify current primary sources before relying on them.",

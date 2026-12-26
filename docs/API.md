@@ -41,7 +41,9 @@ curl -s https://YOUR_HOST/api/v1/check \
   "success": true,
   "data": {
     "summary": "This uses 2 pressure tactics worth knowing about. You still get to decide, unhurried.",
-    "scamWarning": false,
+    "scamWarning": false,             // the alarm: this matches a known scam pattern
+    "scamCaution": false,             // not enough for the alarm; the summary says how to check
+    "scamReasons": [],                // what the alarm or the caution rests on
     "flags": [
       {
         "label": "Manufactured urgency",
@@ -49,7 +51,7 @@ curl -s https://YOUR_HOST/api/v1/check \
         "lever": "We want what's running out of time more than we should.",
         "why": "It makes time the scarce thing…",
         "whatToDo": "Take the time you actually need…",
-        "evidence": "04:59",              // the exact span that triggered it
+        "evidence": "04:59",              // the span of your text that triggered it, or null
         "confidence": "likely",           // "likely" | "possible"
         "severity": "caution",            // "info" | "caution" | "danger"
         "citation": "Mathur et al. 2019; FTC 2022 §1; EU DSA Art. 25",
@@ -60,8 +62,8 @@ curl -s https://YOUR_HOST/api/v1/check \
     "disclaimer": "I read only the words you pasted — I did not visit any website…",
     "ruleset": {
       "id": "authenticity-shield",
-      "version": "2026-09-02.1",
-      "snapshotDate": "2026-09-02",
+      "version": "2026-12-26.1",
+      "snapshotDate": "2026-12-26",
       "citationStatus": "reference-labels",
       "citationNotice": "Citations are research leads and source labels, not live legal authority…"
     },
@@ -72,6 +74,14 @@ curl -s https://YOUR_HOST/api/v1/check \
 
 The user-facing `why` / `whatToDo` / `citation` come from a vetted taxonomy, never
 free-form model text — so the API can't improvise something defamatory or alarmist.
+`evidence` is always words from your text, except for the scam alarm, where it lists the
+reasons. When the AI reader quotes something that
+isn't there, `evidence` is `null` and `confidence` is `possible`.
+
+`checkedBy` names what read the text: plain rules plus an AI reader, plain rules
+because no AI model is configured, or plain rules because the AI reader gave no usable
+answer that time.
+
 `ruleset.version` identifies the detector snapshot, not the present legal validity
 of every source label. Consumers of the API must verify current primary sources
 before relying on a citation for legal or compliance decisions.

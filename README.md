@@ -40,7 +40,18 @@ For each pressure tactic it finds, the shield names:
 - **the feeling it pokes** — named kindly; you're never the problem,
 - and **the truth that dissolves it** — the honest line that quietly switches the trick off.
 
-It also catches a catastrophic **scam-composite** tier (impersonation + a threat/deadline + a push to act alone).
+It also looks for **scams**, which stack four things:
+
+- a known name (a company, an authority, or family "on a new number");
+- a threat, a lockout or a short time limit such as "within 24 hours";
+- a push to call, click or pay now;
+- a push to act alone or keep it secret.
+
+It raises the **alarm** on any three, or on two when one is aimed at you: "your account is locked", "you will be arrested", "send gift cards", "don't tell your family". Blackmail with private pictures always raises it, with advice of its own. News that a man was arrested isn't aimed at you, so it rarely does.
+
+Short of that, a message that asks the way scams do gets a **caution** that says how to check. And when it finds no trick but the message still wants something from you (a click, money, a code), it says that too.
+
+**It misses many scams.** It reads words, not senders, and it knows only some of the words. A reader who had not seen the rules wrote 60 scams from many countries: 12 raised the alarm, 6 got a caution, 23 were told that the message wants something and to check, and 19 got only "I miss things". "I don't see a tactic I know" is never a sign that a message is safe.
 
 ## The pledge
 
@@ -70,7 +81,7 @@ curl -s https://YOUR_HOST/api/v1/check \
   -d '{"text":"Only 2 left! Offer ends in 04:59."}'
 ```
 
-Returns `{ success, data: { flags: [{ label, principle, lever, why, emotion, truth, whatToDo, evidence, confidence, citation }], summary, scamWarning, … } }`. New paid tiers are retired. Existing key configuration is retained for continuity; technical limits are not an upsell. Full docs: [`docs/API.md`](./docs/API.md).
+Returns `{ success, data: { flags: [{ label, principle, lever, why, emotion, truth, whatToDo, evidence, confidence, citation }], summary, scamWarning, scamCaution, scamReasons, … } }`. New paid tiers are retired. Existing key configuration is retained for continuity; technical limits are not an upsell. Full docs: [`docs/API.md`](./docs/API.md).
 
 ## Understanding without commercial pressure
 
