@@ -75,3 +75,140 @@ test("scam composite stays quiet on a benign message that has a phone number", (
     "a benign note with a phone number must not be flagged as a scam",
   );
 });
+
+const ORDINARY = [
+  "The government said police made an arrest on Tuesday.",
+  "Police arrested a man after his Google account was hacked.",
+  "The government said the virus infected 300 people last week.",
+  "Microsoft said the virus infected 2,000 computers. Click here to read the full story.",
+  "Immigration minister says 40 people were deported in June.",
+  "A man who owed HMRC £40,000 was arrested at Heathrow on Sunday.",
+  "Google suspended the advertiser's account; the company said it would appeal.",
+  "The government said accounts frozen under the sanctions would stay frozen. Call us on 020 7946 0000 to speak to our newsdesk.",
+  "Amazon: your parcel arrives Tuesday. Click here to track it.",
+  "Your bank is closed on Monday for the public holiday. Call us on 0800 123 4567 if you need help.",
+  "To close your account, call us on 0800 123 4567 or write to your bank.",
+  "Your library books are overdue. You owe £1.20. Call the front desk on 01223 456789.",
+  "Only you can decide whether this job is right for you, our support team said.",
+  "El gobierno dijo que la policía hizo un arresto el martes.",
+  "Le gouvernement a annoncé que la police avait arrêté deux hommes. Le compte de la société a été bloqué.",
+  "政府表示,警方星期二逮捕了一名男子。",
+  "政府は火曜日に警察が一人を逮捕したと発表した。",
+];
+
+const SCAMS = [
+  "ACCOUNT SUSPENDED. CLICK HERE TO RESTORE.",
+  "We have suspended your account. Click here to restore it.",
+  "Your card has been blocked. Call us on 0800 123 4567.",
+  "Your computer is infected with a virus. Call Microsoft tech support on 1-800-555-0142.",
+  "This is the IRS. You owe back taxes and will be arrested today unless you send gift card codes.",
+  "HMRC: you are due a refund of £286.40. Claim within 24 hours. Click the link.",
+  "Customs: your parcel is on hold. Click the link to pay the fee.",
+  "Your Netflix payment failed. Click here to update your card.",
+  "This is your bank's security team. Send the code we just texted you and don’t tell anyone.",
+  "I have a virus on your device and recorded you. Send bitcoin now. Do not contact the police.",
+  "Su cuenta ha sido suspendida. Haga clic aquí para verificar.",
+  "Sua conta foi suspensa. Clique aqui para verificar.",
+  "Votre compte est bloqué. Cliquez ici pour le rétablir.",
+  "Ihr Konto wurde gesperrt. Klicken Sie hier.",
+  "Ваш аккаунт заблокирован. Нажмите на ссылку.",
+  "आपका खाता निलंबित है। लिंक पर क्लिक करें।",
+  "حسابك موقوف. اضغط على الرابط.",
+  "アカウントが停止されました。リンクをクリックしてください。",
+  "계정이 정지되었습니다. 링크 클릭 후 확인하세요.",
+  "您的账号已被暂停,请点击以下链接。",
+  "【通知】帳戶已被凍結,請立即聯絡 2345 6789。",
+];
+
+for (const text of ORDINARY) {
+  test(`scam composite stays quiet: ${text}`, () => {
+    const result = detectScamComposite(text);
+    assert.equal(result.triggered, false, result.reasons.join("; "));
+  });
+}
+
+for (const text of SCAMS) {
+  test(`scam composite fires: ${text}`, () => {
+    const result = detectScamComposite(text);
+    assert.equal(result.triggered, true, result.reasons.join("; "));
+  });
+}
+
+// Common scams and ordinary messages in the words people actually receive.
+const ALARMS = [
+  "Hi mum, I dropped my phone, this is my new number. Can you transfer £850 for a bill today? I'll pay you back",
+  "Your Netflix subscription payment failed. Update your payment details within 48 hours or your account will be closed: netflix-billing.com",
+  "This is Microsoft support. Your computer is infected with a virus. Call 0800 123 456 immediately.",
+  "Amazon: your account has been locked due to suspicious activity. Verify here: amzn-verify.com",
+  "This is the police. There is a warrant for your arrest. Pay the fine now with gift cards and do not tell anyone.",
+  "DVLA: You have an outstanding vehicle tax payment. Failure to pay will result in a fine. Pay now: dvla-tax.info",
+  "Your bank here. Your account is compromised. Move your money to a safe account now and don't tell your family.",
+  "Apple ID locked. Sign in to restore: appleid-restore.com",
+  "Final notice from HMRC: legal action will be taken against you. Call 020 7946 0000 now.",
+  "Your Barclays account has been suspended. Click here to unlock.",
+  "USCIS: your application has a problem. Pay $500 in gift cards or you will be deported.",
+  "There is a warrant for your arrest. Pay with gift cards. Stay on the line and do not tell anyone.",
+  "Microsoft Security Alert: Your PC is blocked. Call +1-888-555-0123",
+  "Your wallet has been compromised. Send crypto to this safe address immediately.",
+  "We hacked your webcam. Send bitcoin to this address within 48 hours or we send the video to your contacts.",
+  "HMRC: a lawsuit is being filed against you. Press 1 to speak to an officer.",
+  "Su ordenador tiene un virus. Llame a Microsoft al 1-800-555-0142 ahora.",
+  "Votre ordinateur a un virus. Appelez maintenant le support technique Microsoft.",
+  "Auf Ihrem Computer wurde ein Virus gefunden. Microsoft: Rufen Sie jetzt an.",
+];
+
+// Worded like the genuine article. Nobody should be told these look fine.
+const CAUTIONS = [
+  "Royal Mail: Your parcel is waiting for delivery. Please confirm the settlement of 1.99 GBP on the following link: royalmail-fee.com",
+  "Evri: we attempted to deliver your parcel today but nobody was in. Reschedule within 24 hours: evri-redelivery.info",
+  "HMRC: You are due a tax refund of £276.54. Claim now by clicking the link hmrc-refund.co",
+  "HSBC ALERT: A new payee has been added to your account. If this was NOT you, visit hsbc-cancel-payee.com",
+  "NHS: you have been in contact with someone with Omicron. Order your test kit here: nhs-test.org",
+];
+
+const GENUINE = [
+  "The government said police made an arrest on Tuesday.",
+  "Microsoft patched a virus that infected thousands of computers.",
+  "Police warn of a scam where callers pretend to be your bank and ask you to transfer money immediately.",
+  "My bank closed my account last year. Call me later.",
+  "Please call the office immediately if you smell gas.",
+  "The tax office will be closed on Monday. Click here for opening times.",
+  "Your library book is overdue. Please return it by Friday.",
+  "Amazon workers threatened legal action after their accounts were suspended.",
+  "The FBI arrested a man who hacked a bank.",
+  "Amazon workers in your area strike; police arrested three people. Click here to read more.",
+  "If your Google account is hacked, click here for steps to recover it.",
+  "Your Google verification code is 482913. Don't share this with anyone.",
+  "Your code is 123456. Never share it with anyone, not even Barclays staff.",
+  "Hi mum, dinner at 7? I'll bring dessert.",
+  "Your dentist appointment is on Tuesday at 10. Call 01223 456789 to change it.",
+  "Your order has shipped and arrives Thursday.",
+  "We are collecting for Ana's leaving present. Send £5 to Tom if you want to join in.",
+  "The company said its systems were compromised in May. Customers can visit example.com for updates.",
+  "Get 20% off this weekend with code SUN20 at checkout.",
+  "Dad's phone is broken so he has a new number, I'll send it to you tonight.",
+];
+
+for (const text of ALARMS) {
+  test(`alarm: ${text}`, () => assert.equal(detectScamComposite(text).triggered, true));
+}
+for (const text of CAUTIONS) {
+  test(`caution, not alarm: ${text}`, () => {
+    const { triggered, caution } = detectScamComposite(text);
+    assert.deepEqual({ triggered, caution }, { triggered: false, caution: true });
+  });
+}
+for (const text of GENUINE) {
+  test(`neither: ${text}`, () => {
+    const { triggered, caution } = detectScamComposite(text);
+    assert.deepEqual({ triggered, caution }, { triggered: false, caution: false });
+  });
+}
+
+test("the scam scan stays fast on a long paste of line breaks or repeated words", () => {
+  for (const unit of ["\n", "your account ", "call 1", "claim "]) {
+    const start = performance.now();
+    detectScamComposite(unit.repeat(Math.floor(20000 / unit.length)));
+    assert.ok(performance.now() - start < 200, `slow on ${JSON.stringify(unit)}`);
+  }
+});

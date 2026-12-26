@@ -40,7 +40,16 @@ For each pressure tactic it finds, the shield names:
 - **the feeling it pokes** — named kindly; you're never the problem,
 - and **the truth that dissolves it** — the honest line that quietly switches the trick off.
 
-It also catches a catastrophic **scam-composite** tier (impersonation + a threat/deadline + a push to act alone).
+It also looks for **scams**, which stack four things:
+
+- a known name (a company, an authority, or family "on a new number");
+- a threat, a lockout or a deadline;
+- a push to call, click or pay now;
+- a push to act alone or keep it secret.
+
+It raises the **alarm** on any three, or on two when one is aimed at you: "your account is locked", "you will be arrested", "send gift cards". News that a man was arrested isn't aimed at you, so it stays quiet.
+
+Short of that, when a known name wants something through a link or a number, it says plainly that it **can't tell**, and how to check: don't use the link, go to the company yourself. That advice costs nothing if the message was genuine. A scam in words it doesn't know can still pass, and a genuine notice worded like a scam can still set it off.
 
 ## The pledge
 
@@ -70,7 +79,7 @@ curl -s https://YOUR_HOST/api/v1/check \
   -d '{"text":"Only 2 left! Offer ends in 04:59."}'
 ```
 
-Returns `{ success, data: { flags: [{ label, principle, lever, why, emotion, truth, whatToDo, evidence, confidence, citation }], summary, scamWarning, … } }`. New paid tiers are retired. Existing key configuration is retained for continuity; technical limits are not an upsell. Full docs: [`docs/API.md`](./docs/API.md).
+Returns `{ success, data: { flags: [{ label, principle, lever, why, emotion, truth, whatToDo, evidence, confidence, citation }], summary, scamWarning, scamCaution, … } }`. New paid tiers are retired. Existing key configuration is retained for continuity; technical limits are not an upsell. Full docs: [`docs/API.md`](./docs/API.md).
 
 ## Understanding without commercial pressure
 

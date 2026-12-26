@@ -41,7 +41,8 @@ curl -s https://YOUR_HOST/api/v1/check \
   "success": true,
   "data": {
     "summary": "This uses 2 pressure tactics worth knowing about. You still get to decide, unhurried.",
-    "scamWarning": false,
+    "scamWarning": false,             // the alarm: this matches a known scam pattern
+    "scamCaution": false,             // not enough for the alarm; the summary says how to check
     "flags": [
       {
         "label": "Manufactured urgency",
@@ -60,8 +61,8 @@ curl -s https://YOUR_HOST/api/v1/check \
     "disclaimer": "I read only the words you pasted — I did not visit any website…",
     "ruleset": {
       "id": "authenticity-shield",
-      "version": "2026-09-02.1",
-      "snapshotDate": "2026-09-02",
+      "version": "2026-12-26.1",
+      "snapshotDate": "2026-12-26",
       "citationStatus": "reference-labels",
       "citationNotice": "Citations are research leads and source labels, not live legal authority…"
     },

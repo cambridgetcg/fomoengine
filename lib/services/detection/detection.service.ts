@@ -80,6 +80,8 @@ export interface AnalysisResult {
   summary: string;
   /** Whether the catastrophic scam-composite tier fired. */
   scamWarning: boolean;
+  /** Short of the alarm, but it asks for something the way scams do. The summary says how to check. */
+  scamCaution: boolean;
   /** Exactly what checked the text — substrate honesty. */
   checkedBy: string;
   /** The standing disclaimer shown with every result. */
@@ -171,8 +173,9 @@ export class DetectionService {
     const flags = this.sortFlags(Array.from(byId.values()));
     return {
       flags,
-      summary: this.buildSummary(flags, composite.triggered),
+      summary: this.buildSummary(flags, composite.triggered, composite.caution),
       scamWarning: composite.triggered,
+      scamCaution: composite.caution,
       checkedBy: this.describeCheckedBy(provider, aiUsed, model),
       disclaimer: DISCLAIMER,
       ruleset: RULESET_DISCLOSURE,
@@ -210,9 +213,12 @@ export class DetectionService {
     return flags.sort((a, b) => sev[a.severity] - sev[b.severity]);
   }
 
-  private buildSummary(flags: Flag[], scam: boolean): string {
+  private buildSummary(flags: Flag[], scam: boolean, caution: boolean): string {
     if (scam) {
       return "⚠ This matches a known scam pattern. Slow down — do not call, click, or pay anything right now.";
+    }
+    if (caution) {
+      return "This could be a scam, or it could be genuine: the words alone can't tell. Don't use the link or number in it. Go to the company's own site or app, or call a number you already had.";
     }
     const n = flags.length;
     if (n === 0) {

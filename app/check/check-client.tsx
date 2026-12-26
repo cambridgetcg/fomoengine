@@ -155,7 +155,7 @@ export function CheckClient() {
 function Results({ result, checkedText }: { result: AnalysisResult; checkedText: string }) {
   return (
     <section aria-label="What I found">
-      <h2 className={`text-lg font-semibold ${result.scamWarning ? "text-red-700" : "text-neutral-900"}`}>
+      <h2 className={`text-lg font-semibold ${result.scamWarning ? "text-red-700" : result.scamCaution ? "text-amber-800" : "text-neutral-900"}`}>
         {result.summary}
       </h2>
 
