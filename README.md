@@ -47,11 +47,11 @@ It also looks for **scams**, which stack four things:
 - a push to call, click or pay now;
 - a push to act alone or keep it secret.
 
-It raises the **alarm** on any three, or on two when one is aimed at you: "your account is locked", "you will be arrested", "send gift cards". News that a man was arrested isn't aimed at you, so it rarely does.
+It raises the **alarm** on any three, or on two when one is aimed at you: "your account is locked", "you will be arrested", "send gift cards", "don't tell your family". Blackmail with private pictures always raises it, with advice of its own. News that a man was arrested isn't aimed at you, so it rarely does.
 
 Short of that, a message that asks the way scams do gets a **caution** that says how to check. And when it finds no trick but the message still wants something from you (a click, money, a code), it says that too.
 
-**It misses many scams.** It reads words, not senders, and it knows only some of the words. "I don't see a tactic I know" is never a sign that a message is safe.
+**It misses many scams.** It reads words, not senders, and it knows only some of the words. A reader who had not seen the rules wrote 60 scams from many countries: 12 raised the alarm, 6 got a caution, 23 were told that the message wants something and to check, and 19 got only "I miss things". "I don't see a tactic I know" is never a sign that a message is safe.
 
 ## The pledge
 

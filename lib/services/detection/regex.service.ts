@@ -23,7 +23,11 @@ export interface RuleFlag {
 }
 
 /** Run every category's deterministic signals over the text. One flag per category, first match wins. */
-export function scanWithRules(text: string): RuleFlag[] {
+/** Long runs of blanks say nothing, and make some of the patterns below very slow. */
+const shortBlanks = (text: string) => text.replace(/[^\S\n]{4,}/g, "   ");
+
+export function scanWithRules(rawText: string): RuleFlag[] {
+  const text = shortBlanks(rawText);
   const flags: RuleFlag[] = [];
   for (const cat of DETECTION_CATEGORIES) {
     if (!cat.regexSignals) continue;
@@ -102,7 +106,7 @@ const POPUP_THREAT = /\b(virus|malware|trojan|infected|hacked|compromised|unauth
 
 // Wording that is aimed at the reader without saying "you".
 const THREAT_NOTICE =
-  /\b(final notice|unauthorized (login|access|charge)|verify your (account|identity) (now|immediately))\b|(^|[.!?:,\n][ \t]*|\b(please|must) )(respond|reply|act|verify|confirm|pay|claim|update|call)\b[^.!?\n]{0,40} within (the next )?\d+ (hours|minutes)\b/i;
+  /\b(final notice|unauthorized (login|access|charge)|verify your (account|identity) (now|immediately))\b|(^|[.!?:,\n][ \t]*|\b(please|must) )(respond|reply|act|verify|confirm|pay|claim|update)\b[^.!?\n]{0,40} within (the next )?\d+ (hours|minutes)\b/i;
 
 const LOCKED = "suspended|locked|blocked|frozen|closed|terminated|restricted|disabled|deactivated|limited|compromised|hacked|infected|on hold";
 const HELD = "account|card|access|profile|membership|payment|wallet|pc|computer|device|phone|(?:apple )?id";
@@ -121,7 +125,7 @@ function hasAimedThreat(text: string): boolean {
 const PHONE_PUSH =
   /\b(call (this number|us|back|now|immediately)|(call|dial|text|phone)\b[^.!?\n\d]{0,40}(?:\+?\d|\(\d)[\d().\s-]{5,}\d|press \d)\b/i;
 const CLICK_PUSH = /\b(click|tap) (here|the link|below|on the link)\b/i;
-const LINK = /\bhttps?:\/\/|\b[a-z0-9-]{1,63}\.(com|co|info|net|org|uk|io|xyz|top|site|online|live|shop|app|link|cc)\b/i;
+const LINK = /\bhttps?:\/\/|\b[a-z0-9-]{1,63}\.(com|co|info|net|org|uk|us|eu|gov|ie|fr|de|es|it|pt|br|pl|nl|in|au|ca|hk|tw|cn|jp|kr|io|xyz|top|site|online|live|shop|app|link|cc|vip|icu|cfd|cyou|sbs|club|win|buzz|ru)(?=[/\s?.,!]|$)/i;
 // What a scam wants done at the other end of its link.
 const LINK_ASK =
   /\b(confirm|verify|update|claim|reschedule|redeliver\w*|rebook|pay|settle\w*|cancel|sign in|log ?in|restore|unlock|refund|visit|order your|fee)\b/i;
@@ -133,7 +137,13 @@ const MONEY_ASK =
 // A code or password is a signal of its own: families ask each other for the Netflix
 // password, so with a name beside it this earns a caution, not the alarm.
 const CODE_ASK =
-  /\b(send|give|tell|read|text|forward|share|reply with|confirm)\b[^.!?\n]{0,40}\b(code|pin|passcode|password)\b/i;
+  /(?<!\b(i'll|we'll|i will|we will|i'd|i can) )\b(send|give|tell|read|text|forward|share|reply with|confirm)\b[^.!?\n]{0,40}\b(code|pin|passcode|password)\b|\bcode\b[^.!?\n]{0,80}\b(send|forward|tell|read|give) (it|me)\b/i;
+
+// "Pay me or I send your pictures to everyone." Its answer is not "check the sender".
+const PICTURES = /\b(nudes?|naked|intimate|explicit|recorded (you|u)|(ur|your) (private )?(pics?|pictures?|photos?|videos?))\b/i;
+const SHOW_EVERYONE =
+  /\b(send|share|post|leak|publish|release|show)\b[^.!?\n]{0,60}\b(every ?(one|body)|friends|family|contacts|followers|school|parents|colleagues|online)\b/i;
+const PAY_ME = /\b(pay|send|transfer|buy)\b[^.!?\n]{0,40}([£$€]|\d{2,}|\b(bitcoin|btc|money|gift ?cards?)\b)/i;
 
 // Things a message can want from you. Alone they mean nothing, but a message that wants
 // one is never told that all is well.
@@ -141,16 +151,17 @@ const WANTS_SOMETHING =
   /\b(click|tap|scan|log ?in|sign in|download|install|whatsapp|telegram|dm me|reply with|text me|message me|contact (me|us)|deposit|gift ?cards?|bitcoin|btc|eth|usdt|crypto|bank transfer|(bank|account) details|invest(ment|ing)?)\b|(加|加我)(微信|telegram|whatsapp)|垫付|墊付|\b(pay|send|transfer|wire|invest|fee|need|lend)\b[^.!?\n]{0,60}([£$€]\s?\d|\b\d{2,})|([£$€]\s?\d|\b\d{2,})[^.!?\n]{0,60}\b(fee|deposit|refund|prize|winner|claim)\b/i;
 
 const ISOLATION =
-  /\b((do not|don'?t|dont|never)\s+(tell|share (this|it) with|inform|contact)\s+(anyone|your family|the bank|the police|a soul|family|us)|tell no one|keep this (between us|confidential|private|to yourself|a secret)|this is (our|a) secret|act alone|only you know|the (bonus|withdrawal|offer) (window|closes|expires) in \d)\b/i;
+  /\b((do not|don'?t|dont|never)\s+(tell|share (this|it) with|inform|contact)\s+(anyone|your family|the bank|the police|a soul|family)|tell no one|keep this (between us|confidential|private|to yourself|a secret)|this is (our|a) secret|act alone|only you know|the (bonus|withdrawal|offer) (window|closes|expires) in \d)\b/i;
 
 // "Your code is 123456. Don't share it with anyone" is the opposite of a scam. Only the
 // clause about the code goes: "don't tell anyone, move your money" has to stay.
 const KEEP_YOUR_CODE =
   /\b(do not|don'?t|dont|never)\s+(share|give|tell|send|disclose)\s+((it|this|that)\b|(anyone |anybody )?(the|this|your) (code|pin|passcode|password)\b)[^.!?,;\n]*/gi;
 
-// A bank's, the police's or a friend's warning about scams, in the scammers' own words.
+// A warning about scams from a bank, the police or a friend, in the scammers' own words;
+// and what was done because the reader asked for it.
 const WARNING =
-  /\b(will|would|do|does) never (ask|call|text|contact|request|demand)\b|\bnever (buy|pay|send|move|transfer|give)\b|\b(if|when) (someone|anyone|anybody|a caller|a stranger)\b|\bcallers? (who|claiming|pretending)\b|\b(is|it's|it is|as) a scam\b|\bwarn(s|ed|ing)?\b[^.!?\n]*\b(scams?|fraud\w*|callers?|messages|texts)\b|\breport (it|suspicious)\b|提醒.{0,6}(市民|大家|用[户戶]|客[户戶])|(不会|不會|唔會)(要求|叫你|问|問)|(诈骗|詐騙|骗局|騙局)/i;
+  /(\b(will|would|do|does)|'ll) never (ask|call|text|contact|request|demand)\b|\b(will not|won't) (ever )?(ask|request|demand)\b|\bnever (buy|pay|send|move|transfer|give)\b|\b(if|when) (someone|anyone|anybody|a caller|a stranger)\b|\bcallers? (who|claiming|pretending)\b|\b(is|it's|it is|as) a scam\b|\bwarn(s|ed|ing)?\b[^.!?\n]*\b(scams?|fraud\w*|callers?|messages|texts)\b|\breport (it|suspicious)\b|\b(as|because) you (asked|requested)\b|提醒.{0,6}(市民|大家|用[户戶]|客[户戶])|(不会|不會|唔會)(要求|叫你|问|問)|(诈骗|詐騙|骗局|騙局)/i;
 const withoutWarnings = (text: string) =>
   text.split(/(?<=[.!?])\s+|(?<=[。！？])|\n+/).filter((sentence) => !WARNING.test(sentence)).join("\n");
 
@@ -175,6 +186,8 @@ export interface ScamComposite {
    * a family member, a request for money or a code, or whoever sent the message.
    */
   caution: false | "family" | "money" | "sender";
+  /** A threat to show private pictures unless paid. Always raises the alarm. */
+  blackmail: boolean;
   /** It wants something from the reader (a click, money, a code), known trick or not. */
   wantsSomething: boolean;
   reasons: string[];
@@ -182,12 +195,19 @@ export interface ScamComposite {
 
 /** Weighs the scam signals in a text. See the note above the signals for the rule. */
 export function detectScamComposite(rawText: string): ScamComposite {
-  const typed = rawText.replace(/’/g, "'"); // phones type “don’t”
+  const typed = shortBlanks(rawText).replace(/’/g, "'"); // phones type “don’t”
   let text = withoutWarnings(typed);
   if (/\b(code|pin|passcode|password)\b/i.test(text)) text = text.replace(KEEP_YOUR_CODE, "");
 
+  // The shop on a gift card and a card someone gives you are not a known name and a demand.
+  text = text
+    .replace(/\b\w+(?= gift ?(card|voucher)s?\b)/gi, "a")
+    .replace(/\b(i'll|we'll|i will|we will) (send|get|buy) (you|her|him|them)\b[^.!?\n]*/gi, "")
+    .replace(/\bget an? [^.!?\n]{0,20}gift ?(card|voucher)s? when you\b/gi, "");
+
   // English and Cantonese here; the i18n layer covers the other languages.
   const i18n = detectI18nScam(text);
+  const blackmail = PICTURES.test(text) && SHOW_EVERYONE.test(text) && PAY_ME.test(text);
   const family = FAMILY_NEW_NUMBER.test(text);
   const named = family || IMPERSONATION.test(text) || IMPERSONATION_YUE.test(text) || i18n.impersonation;
   const phone = PHONE_PUSH.test(text);
@@ -205,7 +225,11 @@ export function detectScamComposite(rawText: string): ScamComposite {
   const aimedThreat = lockout || hasAimedThreat(text) || (POPUP_THREAT.test(text) && phone) || (otherThreat && otherActNow);
   const threat = aimedThreat || DEBT.test(text);
 
+  const wantsSomething =
+    LINK.test(typed) || CLICK_PUSH.test(typed) || phone || otherActNow || code || WANTS_SOMETHING.test(typed);
+
   const reasons: string[] = [];
+  if (blackmail) reasons.push("threatens to show private pictures unless it is paid");
   if (family) reasons.push("says it is family on a new number");
   else if (named) reasons.push("claims to be a known company or authority");
   if (threat) reasons.push("uses a threat, lockout, or 'final notice'");
@@ -215,14 +239,17 @@ export function detectScamComposite(rawText: string): ScamComposite {
   if (isolation) reasons.push("pushes you to act alone or keep it secret");
 
   const aimed = aimedThreat || money || isolation;
-  const triggered = reasons.length >= 3 || (reasons.length >= 2 && aimed);
+  const triggered = blackmail || reasons.length >= 3 || (reasons.length >= 2 && aimed);
   // A known name with a bare "click here" is a newsletter; anything more earns a caution.
   const nameAndClick = reasons.length === 2 && named && !family && actNow && !asks && !code && !money;
-  const cautious = !triggered && (family || money || code || lockout || isolation || (reasons.length >= 2 && !nameAndClick));
+  const cautious =
+    !triggered && (family || money || code || lockout || (isolation && wantsSomething) || (reasons.length >= 2 && !nameAndClick));
+  // "Please don't tell anyone" on its own is a friend with a secret, and gets no caution.
   return {
     triggered,
     caution: !cautious ? false : family ? "family" : money || code ? "money" : "sender",
-    wantsSomething: LINK.test(typed) || CLICK_PUSH.test(typed) || phone || otherActNow || WANTS_SOMETHING.test(typed),
+    blackmail,
+    wantsSomething,
     reasons,
   };
 }

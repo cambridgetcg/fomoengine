@@ -217,6 +217,9 @@ export class DetectionService {
   }
 
   private buildSummary(flags: Flag[], scam: ScamComposite): string {
+    if (scam.blackmail) {
+      return "⚠ This is blackmail, and it is not your fault. Don't pay and don't send anything more. Save the messages, stop replying and block them, and tell someone you trust or the police.";
+    }
     if (scam.triggered) {
       return "⚠ This matches a known scam pattern. Slow down — do not call, click, or pay anything right now.";
     }
@@ -231,7 +234,7 @@ export class DetectionService {
     }
     // Most scams get past a list of patterns, so silence from this one is never good news.
     const unsure = scam.wantsSomething
-      ? "It does want something from you, and I miss many scams: check with the sender another way before you click, pay or reply."
+      ? "It does want something from you, and I miss many scams: check another way, or ask someone you trust, before you click, pay or reply."
       : "I read only these words, and I miss things. Trust your gut.";
     const n = flags.length;
     if (n === 0) return `I don't see a pressure tactic I know. ${unsure}`;
