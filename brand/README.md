@@ -66,5 +66,5 @@ A merge to `main` deploys production: Vercel's Git integration builds it and ser
 After a deploy, check the served files and head tags per the skill's `references/wiring.md` §7.
 
 The pull request CI (`shield-guardrail`) runs `npm test`, which includes the sync test and this folder's check. A merge needs Yu's word, or
-the repository owner's, for that merge. The repository's `AGENTS.md` and `PLEDGE.md` apply: no commercial targets,
+the repository owner's, for that merge. The repository's `AI.md` and `PLEDGE.md` apply: no commercial targets,
 and the free path is never gated.
