@@ -88,7 +88,7 @@
   "deploy": {
     "on_merge": "Vercel's Git integration builds main and deploys production at https://fomoengine.io (also served at www.fomoengine.io and fomoengine-cambridgetcgs-projects.vercel.app). .vercelignore leaves brand/ out of the upload; public/ holds the served copies",
     "after_deploy": "Vercel answers public, max-age=0, must-revalidate and its edge cache is per deployment, so no purge (measured 2026-11-05). Then check per wiring.md §7: /favicon.ico, /favicon.svg, /apple-touch-icon.png, /icon-*.png and /site.webmanifest answer 200 with their types and the kit's bytes, /opengraph-image answers 200 image/png, and og:image sits in <head> for the crawler user agents",
-    "rules": "/AGENTS.md: no KPIs, revenue or growth targets, paid enrolment, checkout or launch obligations. /PLEDGE.md: the free path is never gated or degraded (free-tier.guardrail.test.ts in CI). A merge to main deploys production, so it needs Yu's word, or the repository owner's, for that merge; agents open PRs, the cambridgetcg account merges"
+    "rules": "/AI.md: no KPIs, revenue or growth targets, paid enrolment, checkout or launch obligations. /PLEDGE.md: the free path is never gated or degraded (free-tier.guardrail.test.ts in CI). A merge to main deploys production, so it needs Yu's word, or the repository owner's, for that merge; agents open PRs, the cambridgetcg account merges"
   },
   "media": [
     {
